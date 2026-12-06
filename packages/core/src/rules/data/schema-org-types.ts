@@ -3,6 +3,7 @@ export const SCHEMA_ORG_TYPES = new Set([
   "CreativeWork",
   "Article",
   "NewsArticle",
+  "Blog",
   "BlogPosting",
   "ScholarlyArticle",
   "TechArticle",
