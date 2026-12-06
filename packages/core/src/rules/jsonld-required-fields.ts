@@ -37,6 +37,7 @@ const REQUIRED_FIELDS: Readonly<Record<string, FieldSpec>> = {
   LocalBusiness: ["name", "address"],
   WebSite: ["name", "url"],
   WebPage: ["name"],
+  Blog: ["name"],
   SoftwareApplication: ["name", "operatingSystem", "applicationCategory"],
 };
 

@@ -209,4 +209,67 @@ describe("jsonld-valid-type", () => {
 </html>`;
     expect(run(html)).toEqual([]);
   });
+
+  it("passes with Blog type and https://schema.org/Blog", () => {
+    const html = `<html>
+<head>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Blog",
+        "name": "Engineering Blog",
+        "url": "https://example.com/blog"
+      },
+      {
+        "@type": "https://schema.org/Blog",
+        "name": "Company Blog"
+      }
+    ]
+  }
+  </script>
+</head>
+<body></body>
+</html>`;
+    expect(run(html)).toEqual([]);
+  });
+
+  it("passes with multi-typed CollectionPage and Blog array", () => {
+    const html = `<html>
+<head>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": ["CollectionPage", "Blog"],
+    "name": "Engineering Blog",
+    "url": "https://example.com/blog"
+  }
+  </script>
+</head>
+<body></body>
+</html>`;
+    expect(run(html)).toEqual([]);
+  });
+
+  it("passes with nested Blog reference inside isPartOf", () => {
+    const html = `<html>
+<head>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "headline": "Sample Post",
+    "isPartOf": {
+      "@type": "Blog",
+      "url": "https://example.com/blog",
+      "name": "Engineering Blog"
+    }
+  }
+  </script>
+</head>
+<body></body>
+</html>`;
+    expect(run(html)).toEqual([]);
+  });
 });

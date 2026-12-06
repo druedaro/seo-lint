@@ -292,6 +292,58 @@ describe("jsonld-required-fields", () => {
     expect(jsonldRequiredFields.check(doc, ctx)).toHaveLength(0);
   });
 
+  it("passes when Blog has required name field", () => {
+    const doc = parseHtml(
+      html({
+        "@context": "https://schema.org",
+        "@type": "Blog",
+        name: "Engineering Blog",
+        url: "https://example.com/blog",
+      })
+    );
+    expect(jsonldRequiredFields.check(doc, ctx)).toHaveLength(0);
+  });
+
+  it("passes when Blog is used as multi-type CollectionPage or nested isPartOf reference", () => {
+    const collectionDoc = parseHtml(
+      html({
+        "@context": "https://schema.org",
+        "@type": ["CollectionPage", "Blog"],
+        name: "Engineering Blog",
+      })
+    );
+    expect(jsonldRequiredFields.check(collectionDoc, ctx)).toHaveLength(0);
+
+    const nestedDoc = parseHtml(
+      html({
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        headline: "My Post",
+        author: { "@type": "Person", name: "Alice" },
+        datePublished: "2026-01-01",
+        isPartOf: {
+          "@type": "Blog",
+          url: "https://example.com/blog",
+          name: "Engineering Blog",
+        },
+      })
+    );
+    expect(jsonldRequiredFields.check(nestedDoc, ctx)).toHaveLength(0);
+  });
+
+  it("fails when Blog is missing name", () => {
+    const doc = parseHtml(
+      html({
+        "@context": "https://schema.org",
+        "@type": "Blog",
+        url: "https://example.com/blog",
+      })
+    );
+    const findings = jsonldRequiredFields.check(doc, ctx);
+    expect(findings).toHaveLength(1);
+    expect(findings[0].message).toMatch(/Blog.*name/);
+  });
+
   it("reports ruleId correctly", () => {
     const doc = parseHtml(
       html({ "@context": "https://schema.org", "@type": "Article" })
