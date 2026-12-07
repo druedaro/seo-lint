@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import * as fs from "fs";
 import * as path from "path";
 import * as os from "os";
-import { scanAndLint } from "../src/scanner.js";
+import { scanAndLint, matchPattern } from "../src/scanner.js";
 
 describe("cli scanner", () => {
   let tmpDir: string;
@@ -94,5 +94,65 @@ describe("cli scanner", () => {
     const result = scanAndLint({ distDir: dist });
     expect(result.filesAnalysed).toBe(1);
     expect(result.isSpa).toBe(true);
+  });
+
+  it("throws on null bytes in distDir path", () => {
+    expect(() => {
+      scanAndLint({ distDir: path.join(tmpDir, "dist\0evil") });
+    }).toThrow(/Invalid target directory/);
+  });
+
+  it("skips symlinks inside dist pointing outside the target directory", () => {
+    const outsideDir = path.join(tmpDir, "outside-secret");
+    const dist = path.join(tmpDir, "dist");
+    fs.mkdirSync(outsideDir, { recursive: true });
+    fs.mkdirSync(dist, { recursive: true });
+
+    fs.writeFileSync(
+      path.join(outsideDir, "secret.html"),
+      "<html><head><title>Secret</title></head><body>Secret</body></html>"
+    );
+    fs.writeFileSync(
+      path.join(dist, "index.html"),
+      "<!DOCTYPE html><html lang='en'><head><meta name='viewport' content='width=device-width, initial-scale=1'><title>Home Page Title Here</title><meta name='description' content='Valid length meta description for the home page.'><link rel='canonical' href='https://example.com/'><meta property='og:title' content='Home'><meta property='og:description' content='Valid length meta description for the home page.'><meta property='og:image' content='https://example.com/og.jpg'></head><body><main><h1>Heading</h1><p>Content goes here.</p></main></body></html>"
+    );
+
+    fs.symlinkSync(path.join(outsideDir, "secret.html"), path.join(dist, "escape.html"));
+    fs.symlinkSync(outsideDir, path.join(dist, "escape-dir"));
+
+    const result = scanAndLint({ distDir: dist });
+    expect(result.filesAnalysed).toBe(1);
+    expect(result.findings.some((f) => f.filePath.includes("escape"))).toBe(false);
+  });
+
+  it("does not follow symlinked client subdirectory outside dist", () => {
+    const outsideDir = path.join(tmpDir, "outside-client");
+    const dist = path.join(tmpDir, "dist");
+    fs.mkdirSync(outsideDir, { recursive: true });
+    fs.mkdirSync(dist, { recursive: true });
+
+    fs.writeFileSync(
+      path.join(outsideDir, "index.html"),
+      "<html><head><title>Outside</title></head><body>Outside</body></html>"
+    );
+    fs.symlinkSync(outsideDir, path.join(dist, "client"));
+
+    const result = scanAndLint({ distDir: dist });
+    expect(result.filesAnalysed).toBe(0);
+  });
+
+  it("rejects path traversal and null bytes in ignore patterns and resists ReDoS", () => {
+    expect(matchPattern("index.html", "../../etc/passwd")).toBe(false);
+    expect(matchPattern("index.html", "index.html\0")).toBe(false);
+
+    const evilPattern = "**/**/**/**/**/**/**/**/**/**/nope";
+    const evilStars = "*".repeat(40) + "nope";
+    const longPath = "a/".repeat(200) + "target.html";
+
+    const start = performance.now();
+    expect(matchPattern(longPath, evilPattern)).toBe(false);
+    expect(matchPattern(longPath, evilStars)).toBe(false);
+    const elapsed = performance.now() - start;
+    expect(elapsed).toBeLessThan(100);
   });
 });
