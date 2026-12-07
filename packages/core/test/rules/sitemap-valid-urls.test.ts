@@ -46,4 +46,30 @@ describe('sitemap-valid-urls', () => {
     expect(findings[0].message).toMatch(/does not correspond/);
     expect(findings[0].filePath).toBe('sitemap.xml');
   });
+
+  it('rejects sitemap URLs attempting path traversal or null bytes', () => {
+    const ctx = createCtx(
+      {
+        'sitemap.xml': `<?xml version="1.0" encoding="UTF-8"?>\
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\
+  <url><loc>https://example.com/../../etc/passwd</loc></url>\
+  <url><loc>../../etc/shadow</loc></url>\
+  <url><loc>https://example.com/page%00.html</loc></url>\
+</urlset>`,
+      },
+      ['/etc/passwd', '/etc/shadow', '/page.html']
+    );
+    const findings = sitemapValidUrls.check(dummyDoc, ctx);
+    expect(findings).toHaveLength(3);
+  });
+
+  it('handles malformed unclosed XML tags safely without hanging', () => {
+    const malformed = '<urlset>' + '<loc>https://example.com/'.repeat(10_000);
+    const ctx = createCtx({ 'sitemap.xml': malformed }, ['/index.html']);
+    const start = performance.now();
+    const findings = sitemapValidUrls.check(dummyDoc, ctx);
+    const elapsed = performance.now() - start;
+    expect(findings).toEqual([]);
+    expect(elapsed).toBeLessThan(500);
+  });
 });

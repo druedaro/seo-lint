@@ -28,7 +28,7 @@ function getVersion(): string {
       }
     }
   } catch {}
-  return "0.2.2";
+  return "0.2.3";
 }
 
 function printHelp(): void {

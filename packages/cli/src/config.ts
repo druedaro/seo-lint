@@ -24,6 +24,9 @@ export async function loadConfig(
   cwd: string = process.cwd(),
   customPath?: string
 ): Promise<ValidatedConfig> {
+  if (customPath !== undefined && customPath.includes("\0")) {
+    throw new Error("Invalid configuration file path.");
+  }
   const candidateFiles = customPath
     ? [customPath]
     : [

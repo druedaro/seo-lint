@@ -144,4 +144,24 @@ describe("jsonld-valid-syntax", () => {
     expect(findings[0]?.line).toBe(3);
     expect(findings[0]?.column).toBeDefined();
   });
+
+  it("reports error when JSON-LD block exceeds maximum allowed size", () => {
+    const oversized = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Article",
+      body: "a".repeat(1_050_000),
+    });
+    const html = `<html><head><script type="application/ld+json">${oversized}</script></head><body></body></html>`;
+    const findings = run(html);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.severity).toBe("error");
+    expect(findings[0]?.message).toMatch(/exceeds maximum allowed size/);
+  });
+
+  it("handles deeply nested JSON-LD safely without crashing", () => {
+    const depth = 500;
+    const nested = `${'{"a":'.repeat(depth)}1${"}".repeat(depth)}`;
+    const html = `<html><head><script type="application/ld+json">${nested}</script></head><body></body></html>`;
+    expect(() => run(html)).not.toThrow();
+  });
 });

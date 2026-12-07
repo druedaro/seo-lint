@@ -50,4 +50,41 @@ describe("no-redirect-chains", () => {
     const findings = noRedirectChains.check(doc, ctx);
     expect(findings).toHaveLength(0);
   });
+
+  it("never resolves or reads paths attempting traversal or null bytes", () => {
+    const requestedPaths: string[] = [];
+    const ctx: RuleContext = {
+      filePath: "index.html",
+      html: "",
+      allFiles: ["index.html", "../../etc/passwd", "../secret.html", "about.html\0"],
+      isMultiLang: false,
+      getFileContent: (p: string) => {
+        requestedPaths.push(p);
+        return '<html><head><meta http-equiv="refresh" content="0;url=/pwn"></head></html>';
+      },
+    };
+    const doc = parseHtml(`
+      <html><body>
+        <a href="../../etc/passwd">Traversal</a>
+        <a href="/%2e%2e/%2e%2e/etc/passwd">Encoded</a>
+        <a href="about.html%00">Null byte</a>
+      </body></html>
+    `);
+    const findings = noRedirectChains.check(doc, ctx);
+    expect(findings).toHaveLength(0);
+    expect(requestedPaths).toEqual([]);
+  });
+
+  it("handles pathological malformed meta tags without ReDoS", () => {
+    const pathologicalHtml = "<meta ".repeat(20_000) + "<body>Hello</body>";
+    const ctx = makeCtx("index.html", ["index.html", "target.html"], {
+      "target.html": pathologicalHtml,
+    });
+    const doc = parseHtml(htmlWithLink("target.html"));
+    const start = performance.now();
+    const findings = noRedirectChains.check(doc, ctx);
+    const elapsed = performance.now() - start;
+    expect(findings).toHaveLength(0);
+    expect(elapsed).toBeLessThan(1000);
+  });
 });

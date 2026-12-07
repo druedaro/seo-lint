@@ -1,4 +1,9 @@
 import type { Rule, RuleContext, Finding, RuleMeta } from "../types.js";
+import {
+  boundRobotsContent,
+  extractSitemapUrls,
+  normalizeSafeUrlPath,
+} from "./utils/sitemap-utils.js";
 
 const meta: RuleMeta = {
   id: "sitemap-robots-consistency",
@@ -7,25 +12,19 @@ const meta: RuleMeta = {
   description: "URLs listed in sitemap.xml must not be blocked by robots.txt",
 };
 
-function extractSitemapUrls(content: string): string[] {
-  const urls: string[] = [];
-  const urlRegex = /<loc>([^<]*)<\/loc>/gi;
-  let match: RegExpExecArray | null;
-  while ((match = urlRegex.exec(content)) !== null) {
-    const url = match[1];
-    if (url) urls.push(url.trim());
-  }
-  return urls;
-}
-
 function extractDisallowPaths(content: string): string[] {
   const paths: string[] = [];
-  const lines = content.split(/\r?\n/);
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (/^Disallow:/i.test(trimmed)) {
-      const path = trimmed.split(":")[1]?.trim();
-      if (path) paths.push(path);
+  const bounded = boundRobotsContent(content);
+  const lines = bounded.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.split("#")[0]?.trim();
+    if (!line) continue;
+    const colonIdx = line.indexOf(":");
+    if (colonIdx === -1) continue;
+    const directive = line.slice(0, colonIdx).trim().toLowerCase();
+    if (directive === "disallow") {
+      const value = line.slice(colonIdx + 1).trim();
+      if (value) paths.push(value);
     }
   }
   return paths;
@@ -37,20 +36,18 @@ function check(_: any, ctx: RuleContext): Finding[] {
   const sitemap = ctx.getFileContent("sitemap.xml");
   const robots = ctx.getFileContent("robots.txt");
   if (!sitemap || !robots) return findings;
+
   const sitemapUrls = extractSitemapUrls(sitemap);
   const disallow = extractDisallowPaths(robots);
-  const normalize = (url: string) => {
-    try {
-      const u = new URL(url);
-      return u.pathname;
-    } catch {
-      return url.startsWith('/') ? url : `/${url}`;
-    }
-  };
-  const disallowedSet = new Set(disallow.map(normalize));
+  const disallowedSet = new Set<string>();
+  for (const d of disallow) {
+    const norm = normalizeSafeUrlPath(d);
+    if (norm) disallowedSet.add(norm);
+  }
+
   for (const url of sitemapUrls) {
-    const path = normalize(url);
-    if (disallowedSet.has(path)) {
+    const normalizedPath = normalizeSafeUrlPath(url);
+    if (normalizedPath && disallowedSet.has(normalizedPath)) {
       findings.push({
         ruleId: meta.id,
         severity: meta.severity,

@@ -1,5 +1,6 @@
 import type { Rule, RuleContext, Finding } from "../types.js";
-import { querySelectorAll, getAttribute, getTextContent, getLocation, type Document } from "../parser.js";
+import { getTextContent, getLocation, type Document } from "../parser.js";
+import { getJsonLdScripts, parseJsonLdSafe } from "./utils/jsonld-utils.js";
 
 export const jsonldValidSyntax: Rule = {
   meta: {
@@ -12,12 +13,7 @@ export const jsonldValidSyntax: Rule = {
 
   check(doc: Document, ctx: RuleContext): Finding[] {
     const findings: Finding[] = [];
-    const scripts = querySelectorAll(doc, "script");
-
-    const jsonLdScripts = scripts.filter((el) => {
-      const type = getAttribute(el, "type");
-      return type?.trim().toLowerCase() === "application/ld+json";
-    });
+    const jsonLdScripts = getJsonLdScripts(doc);
 
     for (const script of jsonLdScripts) {
       const loc = getLocation(script);
@@ -35,25 +31,25 @@ export const jsonldValidSyntax: Rule = {
         continue;
       }
 
-      try {
-        const parsed = JSON.parse(text);
-        if (parsed === null || typeof parsed !== "object") {
-          findings.push({
-            ruleId: "jsonld-valid-syntax",
-            severity: jsonldValidSyntax.meta.severity,
-            category: jsonldValidSyntax.meta.category,
-            message: "JSON-LD content must be a JSON object or array.",
-            filePath: ctx.filePath,
-            ...loc,
-          });
-        }
-      } catch (err) {
-        const errorMsg = err instanceof Error ? err.message : String(err);
+      const parsed = parseJsonLdSafe(text);
+      if (!parsed.ok) {
         findings.push({
           ruleId: "jsonld-valid-syntax",
           severity: jsonldValidSyntax.meta.severity,
           category: jsonldValidSyntax.meta.category,
-          message: `Malformed JSON-LD syntax: ${errorMsg}`,
+          message: `Malformed JSON-LD syntax: ${parsed.error}`,
+          filePath: ctx.filePath,
+          ...loc,
+        });
+        continue;
+      }
+
+      if (parsed.value === null || typeof parsed.value !== "object") {
+        findings.push({
+          ruleId: "jsonld-valid-syntax",
+          severity: jsonldValidSyntax.meta.severity,
+          category: jsonldValidSyntax.meta.category,
+          message: "JSON-LD content must be a JSON object or array.",
           filePath: ctx.filePath,
           ...loc,
         });

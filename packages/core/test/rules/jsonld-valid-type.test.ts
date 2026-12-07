@@ -272,4 +272,36 @@ describe("jsonld-valid-type", () => {
 </html>`;
     expect(run(html)).toEqual([]);
   });
+
+  it("handles deeply nested JSON-LD without stack overflow", () => {
+    const depth = 500;
+    const payload =
+      '{"@context":"https://schema.org","@type":"WebPage","mainEntity":' +
+      '{"nested":'.repeat(depth) +
+      '{"@type":"Blog"}' +
+      "}".repeat(depth) +
+      "}";
+    const html = `<html><head><script type="application/ld+json">${payload}</script></head><body></body></html>`;
+    expect(() => run(html)).not.toThrow();
+    expect(run(html)).toEqual([]);
+  });
+
+  it("handles prototype key names and __proto__ safely without polluting Object.prototype", () => {
+    const html = `<html>
+<head>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "constructor",
+    "__proto__": { "pollutedProp": true }
+  }
+  </script>
+</head>
+<body></body>
+</html>`;
+    const findings = run(html);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.message).toMatch(/Unknown Schema\.org @type "constructor"/);
+    expect(({} as Record<string, unknown>)["pollutedProp"]).toBeUndefined();
+  });
 });

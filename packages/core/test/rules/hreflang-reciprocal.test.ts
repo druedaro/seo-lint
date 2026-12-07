@@ -171,5 +171,26 @@ describe("hreflang-reciprocal", () => {
       expect(reciprocalFinding).toBeDefined();
       expect(reciprocalFinding?.filePath).toBe("es/index.html");
     });
+
+    it("never passes traversal or null-byte hreflang targets to getFileContent", () => {
+      const requested: string[] = [];
+      const page = `<html><head>
+        <link rel="alternate" hreflang="en" href="../../etc/passwd">
+        <link rel="alternate" hreflang="fr" href="/fr/index.html%00">
+      </head></html>`;
+      const doc = parseHtml(page);
+      const findings = hreflangReciprocal.check(doc, {
+        filePath: "es/index.html",
+        html: page,
+        allFiles: ["es/index.html"],
+        isMultiLang: true,
+        getFileContent: (p: string) => {
+          requested.push(p);
+          return undefined;
+        },
+      });
+      expect(findings).toEqual([]);
+      expect(requested).toEqual([]);
+    });
   });
 });

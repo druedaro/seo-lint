@@ -344,6 +344,45 @@ describe("jsonld-required-fields", () => {
     expect(findings[0].message).toMatch(/Blog.*name/);
   });
 
+  it("does not crash when @type uses Object.prototype property names", () => {
+    const prototypeKeys = ["constructor", "toString", "valueOf", "hasOwnProperty", "__proto__"];
+    for (const key of prototypeKeys) {
+      const doc = parseHtml(
+        html({
+          "@context": "https://schema.org",
+          "@type": key,
+        })
+      );
+      expect(() => jsonldRequiredFields.check(doc, ctx)).not.toThrow();
+      expect(jsonldRequiredFields.check(doc, ctx)).toEqual([]);
+    }
+  });
+
+  it("handles deeply nested JSON-LD without stack overflow", () => {
+    const depth = 500;
+    const payload =
+      '{"@context":"https://schema.org","@type":"Blog","name":"Safe","nested":' +
+      '{"child":'.repeat(depth) +
+      '{"@type":"Person","name":"Alice"}' +
+      "}".repeat(depth) +
+      "}";
+    const doc = parseHtml(
+      `<html><head><script type="application/ld+json">${payload}</script></head><body></body></html>`
+    );
+    expect(() => jsonldRequiredFields.check(doc, ctx)).not.toThrow();
+    expect(jsonldRequiredFields.check(doc, ctx)).toEqual([]);
+  });
+
+  it("ignores __proto__ traversal and prevents prototype pollution", () => {
+    const rawJson = '{"@context":"https://schema.org","@type":"Blog","name":"Safe","__proto__":{"polluted":true,"@type":"Article"}}';
+    const doc = parseHtml(
+      `<html><head><script type="application/ld+json">${rawJson}</script></head><body></body></html>`
+    );
+    const findings = jsonldRequiredFields.check(doc, ctx);
+    expect(findings).toEqual([]);
+    expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
+  });
+
   it("reports ruleId correctly", () => {
     const doc = parseHtml(
       html({ "@context": "https://schema.org", "@type": "Article" })

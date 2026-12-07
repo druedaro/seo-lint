@@ -90,4 +90,49 @@ describe("no-broken-internal-links", () => {
     const findings = noBrokenInternalLinks.check(doc, ctx);
     expect(findings).toHaveLength(0);
   });
+
+  it("allows valid relative parent navigation that stays inside dist", () => {
+    const ctx = makeCtx("blog/post.html", ["index.html", "about.html", "blog/post.html"]);
+    const doc = parseHtml(htmlWithLink("../about.html"));
+    const findings = noBrokenInternalLinks.check(doc, ctx);
+    expect(findings).toHaveLength(0);
+  });
+
+  it("blocks path traversal attempts outside dist root", () => {
+    const ctx = makeCtx("blog/post.html", [
+      "index.html",
+      "blog/post.html",
+      "../../etc/passwd",
+      "../etc/passwd",
+      "etc/passwd",
+    ]);
+    const doc = parseHtml(`
+      <html><body>
+        <a href="../../etc/passwd">Relative traversal</a>
+        <a href="/../../etc/passwd">Root traversal</a>
+        <a href="..\\..\\etc\\passwd">Backslash traversal</a>
+        <a href="/%2e%2e/%2e%2e/etc/passwd">Encoded traversal</a>
+      </body></html>
+    `);
+    const findings = noBrokenInternalLinks.check(doc, ctx);
+    expect(findings).toHaveLength(4);
+    for (const f of findings) {
+      expect(f.message).toMatch(/outside the analysed dist directory/i);
+    }
+  });
+
+  it("rejects internal links containing null bytes", () => {
+    const ctx = makeCtx("index.html", ["index.html", "about.html"]);
+    const doc = parseHtml(`
+      <html><body>
+        <a href="/about.html\0.png">Raw null byte</a>
+        <a href="/about.html%00.png">Encoded null byte</a>
+      </body></html>
+    `);
+    const findings = noBrokenInternalLinks.check(doc, ctx);
+    expect(findings).toHaveLength(2);
+    for (const f of findings) {
+      expect(f.message).toMatch(/invalid characters/i);
+    }
+  });
 });

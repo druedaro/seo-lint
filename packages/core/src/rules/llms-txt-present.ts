@@ -59,7 +59,7 @@ function check(doc: Document, ctx: RuleContext): Finding[] {
       return findings;
     }
 
-    if (!/^#\s+\S+/m.test(content)) {
+    if (!/^#[ \t]+\S/m.test(content)) {
       findings.push({
         ruleId: meta.id,
         severity: meta.severity,

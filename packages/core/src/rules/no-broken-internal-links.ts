@@ -5,6 +5,7 @@ import {
   getLocation,
   type Document,
 } from "../parser.js";
+import { resolveSafeDistPath } from "../path-utils.js";
 import * as path from "path";
 
 export const noBrokenInternalLinks: Rule = {
@@ -31,15 +32,27 @@ export const noBrokenInternalLinks: Rule = {
       const cleanHref = raw.split(/[?#]/)[0];
       if (!cleanHref) continue;
 
-      const baseDir = path.dirname(ctx.filePath);
-      const normalizedPath = path.normalize(
-        path.isAbsolute(cleanHref) ? cleanHref.slice(1) : path.join(baseDir, cleanHref)
-      );
+      const normalizedPath = resolveSafeDistPath(cleanHref, ctx.filePath);
+      if (normalizedPath === null) {
+        const loc = getLocation(el);
+        findings.push({
+          ruleId: "no-broken-internal-links",
+          severity: noBrokenInternalLinks.meta.severity,
+          category: noBrokenInternalLinks.meta.category,
+          message: `Internal link "${href}" resolves outside the analysed dist directory or contains invalid characters.`,
+          filePath: ctx.filePath,
+          ...loc,
+        });
+        continue;
+      }
 
       const isHtml = normalizedPath.endsWith(".html") || normalizedPath.endsWith(".htm");
-      const candidates = isHtml
-        ? [normalizedPath, path.join(normalizedPath, "index.html")]
-        : [normalizedPath, path.join(normalizedPath, "index.html"), `${normalizedPath}.html`];
+      const candidates =
+        normalizedPath === "."
+          ? ["index.html"]
+          : isHtml
+            ? [normalizedPath, path.posix.join(normalizedPath, "index.html")]
+            : [normalizedPath, path.posix.join(normalizedPath, "index.html"), `${normalizedPath}.html`];
 
       const exists = ctx.allFilesSet
         ? candidates.some((cand) => ctx.allFilesSet!.has(cand))

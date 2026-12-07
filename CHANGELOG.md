@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.3] - 2026-12-07
+
+### Security
+- **Path Traversal & Symlink Hardening:** Added `resolveSafeDistPath` across `no-broken-internal-links`, `no-redirect-chains`, `hreflang-reciprocal`, `sitemap-valid-urls`, `sitemap-robots-consistency`, and `engine.ts` to block `..` root escapes, percent-encoded traversal, drive prefixes, and null/replacement bytes (`\0`, `%00`, `\ufffd`). Hardened `scanner.ts` and `config.ts` with canonical `realpathSync`/`lstatSync` containment checks so symlinks cannot escape `dist/`.
+- **JSON-LD Hardening:** Replaced `REQUIRED_FIELDS` plain object lookup with `Map` in `jsonld-required-fields` to prevent prototype lookup crashes on `@type` values like `"constructor"` or `"toString"`. Replaced recursive JSON-LD traversal with bounded iterative stack traversal (`MAX_JSONLD_DEPTH = 64`, `MAX_JSONLD_ENTITIES = 10_000`, `MAX_JSONLD_BYTES = 1 MiB`) and ignored `__proto__`/`constructor`/`prototype` keys.
+- **ReDoS & Resource Limits:** Replaced regex-based glob matching in `scanner.ts` with a deterministic $O(N \cdot M)$ iterative DP matcher, replaced `<meta>` regex scanning in `no-redirect-chains` with `parseHtml` AST inspection, tightened `llms-txt-present` H1 regex, and enforced protocol-aligned limits on `sitemap.xml` (10 MiB / 50,000 URLs) and `robots.txt` (512 KiB).
+
 ## [0.2.2] - 2026-12-06
 
 ### Added

@@ -1,4 +1,5 @@
 import { parseHtml, type Document } from "./parser.js";
+import { resolveSafeDistPath } from "./path-utils.js";
 import { builtinRules } from "./rules/index.js";
 import type {
   Rule,
@@ -80,9 +81,12 @@ export function lintFiles(
     filesMap.set(file.filePath, file.html);
   }
 
-  const getFileContent = (path: string): string | undefined => {
-    if (filesMap.has(path)) return filesMap.get(path);
-    const clean = path.replace(/^\//, "").replace(/\/$/, "");
+  const getFileContent = (reqPath: string): string | undefined => {
+    const safePath = resolveSafeDistPath(reqPath);
+    if (safePath === null) return undefined;
+    if (filesMap.has(reqPath)) return filesMap.get(reqPath);
+    if (safePath === ".") return filesMap.get("index.html");
+    const clean = safePath.replace(/\/$/, "");
     if (filesMap.has(clean)) return filesMap.get(clean);
     if (filesMap.has(`${clean}/index.html`)) return filesMap.get(`${clean}/index.html`);
     if (filesMap.has(`${clean}.html`)) return filesMap.get(`${clean}.html`);

@@ -1,4 +1,5 @@
 import type { Rule, RuleContext, Finding, RuleMeta } from "../types.js";
+import { boundRobotsContent } from "./utils/sitemap-utils.js";
 
 const meta: RuleMeta = {
   id: "ai-crawler-access",
@@ -29,7 +30,8 @@ function parseRobots(content: string): AgentRules[] {
   let currentAgents: string[] = [];
   let currentDisallows: string[] = [];
 
-  const lines = content.split(/\r?\n/);
+  const bounded = boundRobotsContent(content);
+  const lines = bounded.split(/\r?\n/);
   for (const rawLine of lines) {
     const line = rawLine.split("#")[0]?.trim();
     if (!line) continue;
