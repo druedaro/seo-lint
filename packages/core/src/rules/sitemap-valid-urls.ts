@@ -1,4 +1,5 @@
 import type { Rule, RuleContext, Finding, RuleMeta } from "../types.js";
+import { extractSitemapUrls, normalizeSafeUrlPath } from "./utils/sitemap-utils.js";
 
 const meta: RuleMeta = {
   id: "sitemap-valid-urls",
@@ -7,36 +8,22 @@ const meta: RuleMeta = {
   description: "All URLs in sitemap.xml must map to an existing file in the analysed dist folder",
 };
 
-function extractSitemapUrls(content: string): string[] {
-  const urls: string[] = [];
-  const urlRegex = /<loc>([^<]*)<\/loc>/gi;
-  let match: RegExpExecArray | null;
-  while ((match = urlRegex.exec(content)) !== null) {
-    const url = match[1];
-    if (url) urls.push(url.trim());
-  }
-  return urls;
-}
-
-function normalizeUrl(url: string): string {
-  try {
-    const u = new URL(url);
-    return u.pathname;
-  } catch {
-    return url.startsWith('/') ? url : `/${url}`;
-  }
-}
-
 function check(_: any, ctx: RuleContext): Finding[] {
   const findings: Finding[] = [];
   if (!ctx.getFileContent) return findings;
   const sitemap = ctx.getFileContent("sitemap.xml");
   if (!sitemap) return findings;
+
   const sitemapUrls = extractSitemapUrls(sitemap);
-  const allFilesSet = new Set(ctx.allFiles.map(normalizeUrl));
+  const allFilesSet = new Set<string>();
+  for (const file of ctx.allFiles) {
+    const norm = normalizeSafeUrlPath(file);
+    if (norm) allFilesSet.add(norm);
+  }
+
   for (const url of sitemapUrls) {
-    const path = normalizeUrl(url);
-    if (!allFilesSet.has(path)) {
+    const normalizedPath = normalizeSafeUrlPath(url);
+    if (!normalizedPath || !allFilesSet.has(normalizedPath)) {
       findings.push({
         ruleId: meta.id,
         severity: meta.severity,

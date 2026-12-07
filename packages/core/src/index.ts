@@ -37,3 +37,4 @@ export type {
 } from "./parser.js";
 
 export { builtinRules } from "./rules/index.js";
+export { resolveSafeDistPath } from "./path-utils.js";

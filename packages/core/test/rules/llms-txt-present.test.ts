@@ -93,4 +93,17 @@ describe("llms-txt-present", () => {
     expect(llmsTxtPresent.appliesTo?.(ctxFirst)).toBe(true);
     expect(llmsTxtPresent.appliesTo?.(ctxSecond)).toBe(false);
   });
+
+  it("handles pathological whitespace without ReDoS", () => {
+    const pathological = "#" + " ".repeat(50_000) + "\n";
+    const ctx = createCtx({
+      files: { "llms.txt": pathological },
+    });
+    const start = performance.now();
+    const findings = llmsTxtPresent.check(dummyDoc, ctx);
+    const elapsed = performance.now() - start;
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.message).toMatch(/missing a top-level H1/);
+    expect(elapsed).toBeLessThan(200);
+  });
 });

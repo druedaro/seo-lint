@@ -1,5 +1,6 @@
 import type { Rule, RuleContext, Finding } from "../types.js";
 import { querySelectorAll, hasAttribute, getAttribute, getLocation, parseHtml, type Document } from "../parser.js";
+import { resolveSafeDistPath } from "../path-utils.js";
 
 function normalizeUrl(urlStr: string): string {
   try {
@@ -74,6 +75,7 @@ export const hreflangReciprocal: Rule = {
       if (matchesPage(targetHref, canonicalHref, ctx.filePath)) continue;
 
       const targetPath = extractPath(targetHref);
+      if (resolveSafeDistPath(targetPath, ctx.filePath) === null) continue;
       const targetHtml = ctx.getFileContent(targetPath);
       if (!targetHtml) continue;
 

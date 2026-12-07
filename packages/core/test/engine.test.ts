@@ -146,5 +146,42 @@ describe("engine", () => {
       expect(result.hasErrors).toBe(false);
       expect(result.findings.length).toBeGreaterThan(0);
     });
+
+    it("rejects path traversal and malicious JSON-LD safely in full lintFiles run", () => {
+      const htmlWithRisks = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Security Check Page</title>
+  <meta name="description" content="Valid description length for testing security edge cases in engine.">
+  <link rel="canonical" href="https://example.com/">
+  <meta property="og:title" content="Security Check">
+  <meta property="og:description" content="Valid description length for testing security edge cases.">
+  <meta property="og:image" content="https://example.com/og.jpg">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"constructor"}</script>
+</head>
+<body>
+  <main>
+    <h1>Security Check</h1>
+    <a href="../../etc/passwd">Escape</a>
+    <a href="/about.html%00.png">NullByte</a>
+  </main>
+</body>
+</html>`;
+
+      const result = lintFiles(
+        [{ filePath: "index.html", html: htmlWithRisks }],
+        {
+          allFiles: ["index.html", "llms.txt"],
+          isMultiLang: false,
+        },
+      );
+
+      expect(result.hasErrors).toBe(true);
+      const broken = result.findings.filter((f) => f.ruleId === "no-broken-internal-links");
+      expect(broken).toHaveLength(2);
+      const invalidType = result.findings.filter((f) => f.ruleId === "jsonld-valid-type");
+      expect(invalidType).toHaveLength(1);
+    });
   });
 });

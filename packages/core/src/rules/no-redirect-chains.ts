@@ -3,9 +3,10 @@ import {
   querySelectorAll,
   getAttribute,
   getLocation,
+  parseHtml,
   type Document,
 } from "../parser.js";
-import * as path from "path";
+import { resolveSafeDistPath } from "../path-utils.js";
 
 export const noRedirectChains: Rule = {
   meta: {
@@ -31,17 +32,23 @@ export const noRedirectChains: Rule = {
       const cleanHref = raw.split(/[?#]/)[0];
       if (!cleanHref) continue;
 
-      const baseDir = path.dirname(ctx.filePath);
-      const resolvedPath = path.normalize(
-        path.isAbsolute(cleanHref) ? cleanHref.slice(1) : path.join(baseDir, cleanHref)
-      );
+      const resolvedPath = resolveSafeDistPath(cleanHref, ctx.filePath);
+      if (!resolvedPath) continue;
 
-      if (!ctx.allFiles.includes(resolvedPath)) continue;
+      const inFiles = ctx.allFilesSet
+        ? ctx.allFilesSet.has(resolvedPath)
+        : ctx.allFiles.includes(resolvedPath);
+      if (!inFiles) continue;
 
       const targetContent = ctx.getFileContent?.(resolvedPath);
       if (!targetContent) continue;
 
-      const hasMetaRefresh = /<meta\s+[^>]*http-equiv\s*=\s*(["'])refresh\1/i.test(targetContent);
+      const targetDoc = parseHtml(targetContent);
+      const metas = querySelectorAll(targetDoc, "meta");
+      const hasMetaRefresh = metas.some(
+        (m) => getAttribute(m, "http-equiv")?.trim().toLowerCase() === "refresh"
+      );
+
       if (hasMetaRefresh) {
         const loc = getLocation(el);
         findings.push({
